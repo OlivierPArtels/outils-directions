@@ -440,6 +440,7 @@ def parse_payroll_page(text: str, file_name: str, page_number: int) -> PayrollEn
 
     tab_match = _find_first(
         [
+            r"Base\s+annuelle\s+plafonn[ée]e\s+(?:[àa]\s*)?100\s*%\s*:\s*([0-9.\s]+,[0-9]{2})\s*EUR",
             r"Bar[èe]me\s+annuel\s+[àa]\s+100\s*%\s*:\s*([0-9.\s]+,[0-9]{2})\s*EUR",
             r"Traitement\s+annuel\s+brut[^:\n]*:\s*([0-9.\s]+,[0-9]{2})\s*EUR",
         ],
@@ -448,7 +449,13 @@ def parse_payroll_page(text: str, file_name: str, page_number: int) -> PayrollEn
     if tab_match:
         entry.annual_base_salary = _parse_number(tab_match.group(1))
 
-    index_match = _find_first([r"Index\s*:\s*([0-9]+[,.][0-9]{4,6})"], cleaned_text)
+    index_match = _find_first(
+        [
+            r"\bCoefficient\s+d\s*['’ʼ]\s*indexation\s*:\s*([0-9]+[,.][0-9]{4,6})(?!\d)",
+            r"\bIndex\s*:\s*([0-9]+[,.][0-9]{4,6})(?!\d)",
+        ],
+        cleaned_text,
+    )
     if index_match:
         entry.pdf_index = _parse_number(index_match.group(1))
 
@@ -1593,7 +1600,7 @@ def _show_detected_entries(entries: list[PayrollEntry]) -> None:
                     "Statut": entry.status,
                     "Échelle": entry.salary_scale,
                     "Ancienneté": entry.seniority,
-                    "TAB": _format_money(entry.annual_base_salary),
+                    "Base annuelle retenue": _format_money(entry.annual_base_salary),
                     "Index fiche": (
                         f"{entry.pdf_index:.4f}".replace(".", ",")
                         if entry.pdf_index is not None
@@ -2179,7 +2186,7 @@ def render_c4_classique_acs_ape():
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.metric("TAB détecté", _format_money(source_entry.annual_base_salary))
+        st.metric("Base annuelle retenue", _format_money(source_entry.annual_base_salary))
     with c2:
         st.metric("Index détecté", f"{source_entry.pdf_index:.4f}".replace(".", ",") if source_entry.pdf_index else "—")
     with c3:
@@ -2187,9 +2194,9 @@ def render_c4_classique_acs_ape():
 
     if calculated_theoretical is not None:
         st.success("Salaire brut moyen théorique calculé automatiquement : " f"{_format_money(calculated_theoretical)} / mois")
-        st.caption("Calcul : TAB × Q/S × index ÷ 12 + allocation foyer/résidence éventuelle.")
+        st.caption("Calcul : base annuelle retenue × Q/S × index ÷ 12 + allocation foyer/résidence éventuelle.")
     else:
-        st.warning("Le TAB, l'index ou la fraction Q/S n'a pas pu être déterminé complètement. Encodez le salaire manuellement.")
+        st.warning("La base annuelle, l'index ou la fraction Q/S n'a pas pu être déterminé complètement. Encodez le salaire manuellement.")
 
     use_auto_salary = st.checkbox(
         "Utiliser le salaire calculé automatiquement",
@@ -2612,7 +2619,7 @@ def render_c4_assistant():
         with c3:
             mode_payment = st.selectbox("Mode de paiement", ["10", "12", "20"], key=f"{prefix}_mode_payment")
 
-        tab = st.number_input("TAB annuel à 100 %", min_value=0.0, value=float(source.annual_base_salary or 0.0), step=0.01, key=f"{prefix}_tab")
+        tab = st.number_input("Base annuelle retenue à 100 %", min_value=0.0, value=float(source.annual_base_salary or 0.0), step=0.01, key=f"{prefix}_tab")
         index_value = float(source.pdf_index or 0.0)
         monthly_fr = reconstruct_monthly_fr(source)
         salary_monthly = calculate_monthly_indexed_salary(tab, q, s, index_value, monthly_fr) if tab > 0 and q > 0 and s > 0 and index_value > 0 else None
@@ -2620,7 +2627,7 @@ def render_c4_assistant():
         if salary_monthly is not None:
             st.success(f"Salaire mensuel brut indexé : **{_format_money(salary_monthly)}**")
         else:
-            global_errors.append(f"Occupation {i} — salaire mensuel impossible à calculer (TAB, Q/S ou index manquant).")
+            global_errors.append(f"Occupation {i} — salaire mensuel impossible à calculer (base annuelle, Q/S ou index manquant).")
 
         onss_text = st.selectbox(
             "Cotisations ONSS",
