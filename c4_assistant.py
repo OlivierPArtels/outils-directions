@@ -795,7 +795,8 @@ def _merge_overlays(template_pdf: bytes, page_drawers: dict[int, object]) -> byt
     reader = PdfReader(io.BytesIO(template_pdf))
     writer = PdfWriter()
 
-    for page_index, page in enumerate(reader.pages):
+    for page_index, source_page in enumerate(reader.pages):
+        page = writer.add_page(source_page)
         drawer = page_drawers.get(page_index)
         if drawer is not None:
             width = float(page.mediabox.width)
@@ -803,7 +804,6 @@ def _merge_overlays(template_pdf: bytes, page_drawers: dict[int, object]) -> byt
             overlay_bytes = _pdf_overlay(width, height, drawer)
             overlay_reader = PdfReader(io.BytesIO(overlay_bytes))
             page.merge_page(overlay_reader.pages[0])
-        writer.add_page(page)
 
     output = io.BytesIO()
     writer.write(output)
